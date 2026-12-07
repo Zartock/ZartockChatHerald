@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Zartock Chat Herald
 ## Notes: Guild chat in its own tab with an unread counter, alerts for keywords you pick, and a pop-up window for whispers and Battle.net messages. /zch for settings.
-## Version: 0.1.0
+## Version: 0.2.0
 ## SavedVariables: ZartockChatHeraldDB
 ## SavedVariablesPerCharacter: ZartockChatHeraldCharDB
 
