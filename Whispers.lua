@@ -836,6 +836,31 @@ local AddMessageEventFilter = (ChatFrameUtil and ChatFrameUtil.AddMessageEventFi
 
 ns.OnLoad(function()
     conversations = ns.charDB.conversations;
+
+    -- Older versions saved names as "Name-" when the server's realm name was
+    -- empty. Fix them, merging into an existing conversation if there is one.
+    local broken = {};
+    for key, convo in pairs(conversations) do
+        if convo.kind == "char" and type(convo.name) == "string" and convo.name:find("%-$") then
+            broken[key] = convo;
+        end
+    end
+    for key, convo in pairs(broken) do
+        local fixedName = ns.FullName(convo.name);
+        local fixedKey = CharKey(fixedName);
+        conversations[key] = nil;
+        local existing = conversations[fixedKey];
+        if existing then
+            for _, line in ipairs(convo.lines) do
+                table.insert(existing.lines, line);
+            end
+            existing.unread = (existing.unread or 0) + (convo.unread or 0);
+            existing.last = math.max(existing.last or 0, convo.last or 0);
+        else
+            convo.name = fixedName;
+            conversations[fixedKey] = convo;
+        end
+    end
     Prune();
 
     for _, event in ipairs(WHISPER_EVENTS) do
@@ -865,7 +890,6 @@ end);
 
 -- For /zch test.
 function Whispers.Test()
-    local realm = GetNormalizedRealmName and GetNormalizedRealmName() or "";
     Handle("CHAT_MSG_WHISPER", "Hi! This is a test whisper. Shift + right-click me in the list to remove me.",
-        "Testwhisper-" .. realm, nil, nil);
+        ns.FullName("Testwhisper"), nil, nil);
 end

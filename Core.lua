@@ -164,12 +164,18 @@ end);
 ns.playerName = UnitName("player");
 
 -- "Name" -> "Name-Realm", so whispers to and from the same person match up.
+-- Some servers report an empty realm name: then the name stays as it is,
+-- because "Name-" (with a trailing dash) is not a player anyone can whisper.
 function ns.FullName(name)
+    name = name:gsub("%-+$", "");
     if name:find("-", 1, true) then
         return name;
     end
     local realm = GetNormalizedRealmName and GetNormalizedRealmName();
-    return realm and (name .. "-" .. realm) or name;
+    if not realm or realm == "" then
+        return name;
+    end
+    return name .. "-" .. realm;
 end
 
 -- "Name-Realm" -> "Name" for people on your own realm.
