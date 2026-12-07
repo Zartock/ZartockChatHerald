@@ -471,7 +471,7 @@ local function CreateWindow()
     CreateHeader(frame, "Whispers", y);
     y = y - 20;
 
-    SettingCheckbox(frame, y, "popup", "Open the whisper window when a whisper arrives");
+    SettingCheckbox(frame, y, "popup", "Open the whisper window when a whisper arrives or is sent");
     y = y - CHECKBOX_HEIGHT;
     SettingCheckbox(frame, y, "popupInCombat", "Open it in combat too",
         "When off, it opens as soon as combat ends.");

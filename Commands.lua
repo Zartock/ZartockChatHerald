@@ -53,7 +53,7 @@ local function Help()
         .. OnOff(ns.GuildTab.IsInMainTab()) .. ")");
     print("  /zch badge - unread counter on the guild tab (now " .. OnOff(db.guildBadge) .. ")");
     print("  /zch tabs - keep all chat tabs fully visible (now " .. OnOff(db.solidTabs) .. ")");
-    print("  /zch popup - open the whisper window when a whisper arrives (now " .. OnOff(db.popup) .. ")");
+    print("  /zch popup - open the whisper window when a whisper arrives or is sent (now " .. OnOff(db.popup) .. ")");
     print("  /zch combat - ...even in combat, not after it (now " .. OnOff(db.popupInCombat) .. ")");
     print("  /zch hide - hide whispers from the normal chat (now " .. OnOff(db.hideWhispersInChat) .. ")");
     print("  /zch button - always show the envelope button (now " .. OnOff(db.alwaysShowButton) .. ")");
@@ -124,7 +124,7 @@ COMMANDS.badge = function()
 end;
 
 COMMANDS.popup = function()
-    Toggle("popup", "Open the whisper window when a whisper arrives");
+    Toggle("popup", "Open the whisper window when a whisper arrives or is sent");
 end;
 COMMANDS.combat = function()
     Toggle("popupInCombat", "Open it in combat too");

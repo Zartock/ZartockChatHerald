@@ -2,9 +2,10 @@
 --
 -- One window holds every conversation: a list of people on the left (newest
 -- first, with an unread counter each) and the selected conversation on the
--- right, with a box to reply. When a whisper comes in, the window opens on
--- that conversation without taking the keyboard, so you can keep playing. In
--- combat it waits until combat ends, unless set to open right away.
+-- right, with a box to reply. When a whisper comes in, or you send one from
+-- the normal chat box, the window opens on that conversation without taking
+-- the keyboard, so you can keep playing. In combat it waits until combat
+-- ends, unless set to open right away.
 --
 -- While there are unread whispers and the window is closed, an envelope
 -- button with a counter shows on screen. Click it to open the window.
@@ -711,6 +712,15 @@ local function Handle(event, text, sender, guid, bnID)
         OnIncoming(key);
     else
         convo.unread = 0;
+        -- A whisper sent from the normal chat box opens its conversation too.
+        local windowShown = window and window:IsShown();
+        if windowShown then
+            if not (selectedKey and conversations[selectedKey]) then
+                Select(key);
+            end
+        elseif ns.db.popup and (ns.db.popupInCombat or not InCombatLockdown()) then
+            Whispers.Open(key);
+        end
     end
 
     RefreshList();

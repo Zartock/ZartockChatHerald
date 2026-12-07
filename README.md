@@ -39,8 +39,9 @@ everything else that goes on in chat.
 
 - Whispers and Battle.net messages go to a window of their own, with a list of
   conversations on the left and a reply box at the bottom.
-- When a whisper arrives, the window opens on that conversation. It does not
-  take the keyboard, so you can keep moving. In combat it waits until the
+- When a whisper arrives, or you whisper someone from the normal chat box, the
+  window opens on that conversation. It does not take the keyboard, so you can
+  keep moving. In combat it waits until the
   fight is over (`/zch combat` changes that).
 - While the window is closed and you have unread whispers, an envelope button
   with a counter shows on screen. Click it to open the window.
