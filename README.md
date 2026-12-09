@@ -46,6 +46,8 @@ everything else that goes on in chat.
 - While the window is closed and you have unread whispers, an envelope button
   with a counter shows on screen. Click it to open the window.
 - Each conversation keeps its last 200 lines between sessions, per character.
+- Right-click a name (in the conversation, the list or at the top) for the
+  same menu you get in normal chat: invite, add friend, ignore, report and so on.
 - Shift-click items into the reply box as you would in normal chat.
 - Whispers you send from the normal chat box show up in the window too.
 - The window can be moved and resized. Esc closes it.

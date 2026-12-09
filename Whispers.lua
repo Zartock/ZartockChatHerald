@@ -16,6 +16,10 @@
 --
 -- Outgoing lines are recorded from the game's "you whispered" events, so
 -- whispers sent from the normal chat box show up here too.
+--
+-- Names are player links, as in the normal chat: right-click one (or a
+-- conversation in the list) for the game's menu to invite, add as a friend,
+-- ignore, report and so on.
 
 local _, ns = ...
 
@@ -33,6 +37,9 @@ local BN_COLOR = "82c5ff";
 local conversations; -- [key] = { kind, name, class, lines, unread, last }
 local bnIDs = {};    -- [key] = bnetAccountID, this session only
 local bnNames = {};  -- [key] = account name text, this session only
+-- [line] = the game's chat line id, for lines received this session. Lets
+-- the player menu offer to report that message.
+local lineIDs = setmetatable({}, { __mode = "k" });
 
 local window, button;
 local selectedKey;
@@ -127,6 +134,34 @@ local function DisplayName(key, convo)
     return "|cff" .. ns.ClassColorHex(convo.class) .. ns.ShortName(convo.name) .. "|r";
 end
 
+-- A player link for the person in a conversation, as the normal chat makes
+-- them, or nil for a Battle.net friend not seen in this session's friends list.
+local function PlayerLink(key, convo, lineID)
+    local extra = lineID and (":" .. lineID .. ":" .. (convo.kind == "bn" and "BN_WHISPER" or "WHISPER")) or "";
+    if convo.kind == "bn" then
+        local bnID = ResolveBNID(key, convo);
+        local name = bnNames[key];
+        if not bnID or not name then
+            return nil;
+        end
+        return "BNplayer:" .. name .. ":" .. bnID .. extra;
+    end
+    if not convo.name then
+        return nil;
+    end
+    return "player:" .. convo.name .. extra;
+end
+
+-- Opens the game's player menu (invite, add friend, ignore...) for a
+-- conversation, at the cursor.
+local function OpenPlayerMenu(key)
+    local convo = key and conversations[key];
+    local link = convo and PlayerLink(key, convo);
+    if link then
+        SetItemRef(link, DisplayName(key, convo), "RightButton", DEFAULT_CHAT_FRAME);
+    end
+end
+
 local function FormatLine(key, convo, line)
     local stamp, dir, text = line[1], line[2], line[3];
     local sameDay = date("%Y%m%d", stamp) == date("%Y%m%d");
@@ -141,6 +176,10 @@ local function FormatLine(key, convo, line)
     local who;
     if dir == "in" then
         who = DisplayName(key, convo);
+        local link = PlayerLink(key, convo, lineIDs[line]);
+        if link then
+            who = "|H" .. link .. "|h" .. who .. "|h";
+        end
     else
         local _, class = UnitClass("player");
         who = "|cff" .. ns.ClassColorHex(class) .. ns.playerName .. "|r";
@@ -154,8 +193,11 @@ end
 
 local UpdateButton, RefreshList, ShowConversation;
 
-local function AddLine(key, convo, dir, text)
+local function AddLine(key, convo, dir, text, lineID)
     local line = { time(), dir, text };
+    if type(lineID) == "number" and not ns.IsSecret(lineID) then
+        lineIDs[line] = lineID;
+    end
     table.insert(convo.lines, line);
     while #convo.lines > ns.db.historyLines do
         table.remove(convo.lines, 1);
@@ -266,6 +308,8 @@ local function CreateRow(parent)
     row:SetScript("OnClick", function(self, mouseButton)
         if mouseButton == "RightButton" and IsShiftKeyDown() then
             Remove(self.key);
+        elseif mouseButton == "RightButton" then
+            OpenPlayerMenu(self.key);
         elseif mouseButton == "LeftButton" then
             Select(self.key);
         end
@@ -277,6 +321,7 @@ local function CreateRow(parent)
         if convo.kind == "bn" and convo.name then
             GameTooltip:AddLine(convo.name, 0.6, 0.6, 0.6);
         end
+        GameTooltip:AddLine("Right-click for the player menu (invite, add friend, ignore...).", 0.6, 0.6, 0.6, true);
         GameTooltip:AddLine("Shift + right-click to remove the conversation and its history.", 0.6, 0.6, 0.6, true);
         GameTooltip:Show();
     end);
@@ -388,6 +433,15 @@ local function CreateWindow()
     header:SetJustifyH("LEFT");
     frame.header = header;
 
+    -- Right-clicking the name at the top opens the player menu too.
+    local headerButton = CreateFrame("Button", nil, frame);
+    headerButton:SetPoint("TOPLEFT", header, "TOPLEFT", 0, 2);
+    headerButton:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, -2);
+    headerButton:RegisterForClicks("RightButtonUp");
+    headerButton:SetScript("OnClick", function()
+        OpenPlayerMenu(selectedKey);
+    end);
+
     local input = CreateFrame("EditBox", nil, frame, "BackdropTemplate");
     input:SetPoint("BOTTOMLEFT", list, "BOTTOMRIGHT", 8, 0);
     input:SetPoint("BOTTOMRIGHT", -PAD - 12, PAD);
@@ -443,7 +497,16 @@ local function CreateWindow()
     messages:SetMaxLines(1000);
     messages:SetHyperlinksEnabled(true);
     messages:SetScript("OnHyperlinkClick", function(self, link, text, mouseButton)
-        SetItemRef(link, text, mouseButton, self);
+        local isPlayer = link:find("^player:") or link:find("^BNplayer:");
+        if not isPlayer then
+            SetItemRef(link, text, mouseButton, self);
+        elseif mouseButton == "LeftButton" and not IsModifiedClick() then
+            -- In the normal chat this starts a whisper; here the reply box
+            -- is already for them (OnMouseUp below puts you in it).
+        else
+            -- The player menu and shift-click expect a real chat frame.
+            SetItemRef(link, text, mouseButton, DEFAULT_CHAT_FRAME);
+        end
     end);
     messages:EnableMouseWheel(true);
     messages:SetScript("OnMouseWheel", function(self, delta)
@@ -458,8 +521,8 @@ local function CreateWindow()
     end);
     -- Clicking the history puts you in the reply box.
     messages:EnableMouse(true);
-    messages:SetScript("OnMouseUp", function()
-        if input:IsShown() then
+    messages:SetScript("OnMouseUp", function(_, mouseButton)
+        if mouseButton == "LeftButton" and input:IsShown() then
             input:SetFocus();
         end
     end);
@@ -682,7 +745,7 @@ local function OnIncoming(key)
 end
 
 -- event is one of the four whisper events; the rest are plain values.
-local function Handle(event, text, sender, guid, bnID)
+local function Handle(event, text, sender, guid, bnID, lineID)
     local isBN = event:find("^CHAT_MSG_BN_") ~= nil;
     local incoming = not event:find("_INFORM$");
     local key, convo;
@@ -706,7 +769,7 @@ local function Handle(event, text, sender, guid, bnID)
         end
     end
 
-    AddLine(key, convo, incoming and "in" or "out", text);
+    AddLine(key, convo, incoming and "in" or "out", text, incoming and lineID or nil);
 
     if incoming then
         OnIncoming(key);
@@ -749,7 +812,7 @@ local function ProcessDeferred()
         local sender = getSender and getSender(lineID);
         local guid = getGUID and getGUID(lineID);
         if type(text) == "string" and not ns.AnySecret(text, sender, guid) then
-            Handle(event, text, sender, guid, bnID);
+            Handle(event, text, sender, guid, bnID, lineID);
         end
     end
 
@@ -781,7 +844,7 @@ local function OnWhisperEvent(event, text, sender, _, _, _, _, _, _, _, _, lineI
         Defer(event, lineID, bnID);
         return;
     end
-    Handle(event, text, sender, guid, bnID);
+    Handle(event, text, sender, guid, bnID, lineID);
 end
 
 -- Auto-replies ("is away", "does not want to be disturbed") go into the
